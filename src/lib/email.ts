@@ -20,6 +20,7 @@ export interface SendEmailInput {
   /* List-Unsubscribe header value, e.g.
        <https://utahtechcalendar.com/unsubscribe/abc>, <mailto:u@example.com>
      Required for the digest to satisfy Gmail/Yahoo bulk-sender rules. */
+  idempotencyKey?: string;
   listUnsubscribe?: string;
 }
 
@@ -46,7 +47,7 @@ export async function sendEmail(input: SendEmailInput): Promise<{ ok: boolean; i
       text: input.text,
       html: input.html,
       headers: Object.keys(headers).length ? headers : undefined,
-    });
+    }, input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined);
     if (result.error) {
       console.warn("[email] resend error", result.error, "subject:", input.subject);
       return { ok: false };

@@ -1,3 +1,4 @@
+import { weeklyOnly } from "@/lib/weekly-admin";
 import { db, adminSettings } from "@/lib/db";
 import { saveAdminSettings } from "@/lib/admin-actions";
 import { InfoTip } from "@/components/ui/tooltip";
@@ -54,9 +55,9 @@ export default async function NotificationsPage() {
           Notifications
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Daily alert email when something is wrong with the scrapers.
-          Runs at 14:00 UTC (8am MDT / 7am MST) and only sends when the
-          alert set has changed since the last send.
+          {weeklyOnly(s.alertEmail)
+            ? "Queue and current source alerts are included in the verified weekly calendar subscription on Mondays at 14:00 UTC. Unsubscribing stops both."
+            : "Source alerts run daily at 14:00 UTC when issues are present."}
         </p>
       </header>
 
@@ -155,7 +156,7 @@ export default async function NotificationsPage() {
         </label>
 
         <dl className="border-t border-ink/15 pt-6 grid grid-cols-[1fr_auto] gap-y-2 gap-x-6 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
-          <dt>Last source-health email</dt>
+          <dt>Last standalone source-health email</dt>
           <dd className="tabular-nums">
             {s.lastAlertsSentAt
               ? `${fmtRelative(new Date(s.lastAlertsSentAt))} · ${new Date(s.lastAlertsSentAt).toLocaleString("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`

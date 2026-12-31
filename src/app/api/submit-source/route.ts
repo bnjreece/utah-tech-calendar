@@ -1,13 +1,10 @@
 import { NextRequest } from "next/server";
-import { Resend } from "resend";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pendingSubmissions } from "@/lib/db";
 import { rateLimit, assertSameOrigin } from "@/lib/rate-limit";
 import { blockedUrlReason } from "@/lib/safe-fetch";
 
 export const runtime = "nodejs";
-
-const MODERATOR_EMAIL = "b@bnjmn.org";
 
 /* Source-suggestion submissions. Distinct from /api/submit (which
    submits a single event draft). A source is a whole calendar / feed
@@ -19,7 +16,7 @@ export async function POST(request: NextRequest) {
   if (!origin.ok) {
     return Response.json({ ok: false, error: origin.reason }, { status: 403 });
   }
-  /* Tighter than /api/extract because each call sends an email and
+  /* Tighter than /api/extract because each call
      writes a row. 3 in burst, sustained 1 per 5 sec. */
   const rl = rateLimit(request, "submit-source", {
     capacity: 3,
@@ -103,34 +100,6 @@ export async function POST(request: NextRequest) {
     })
     .returning({ id: pendingSubmissions.id });
 
-  /* Best-effort moderator notification. Reuses Resend if configured. */
-  try {
-    const apiKey = process.env.RESEND_API_KEY;
-    if (apiKey) {
-      const resend = new Resend(apiKey);
-      const submitter = submitterEmail
-        ? `${submitterName ?? "Anonymous"} <${submitterEmail}>`
-        : (submitterName ?? "Anonymous");
-      await resend.emails.send({
-        from: "events@updates.bnjmn.org",
-        to: MODERATOR_EMAIL,
-        subject: `Source suggestion: ${url.hostname}`,
-        text: [
-          `New source suggestion from ${submitter}`,
-          ``,
-          `URL: ${rawUrl}`,
-          note ? `Note: ${note}` : "",
-          ``,
-          `Review at https://utahtechcalendar.com/admin/review`,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      });
-    }
-  } catch {
-    /* Email failure shouldn't block the submission. The row is in the
-       queue and will surface in the next daily queue-digest email. */
-  }
-
+  // The moderator receives pending submissions in the Monday digest.
   return Response.json({ ok: true, id: row?.id ?? null });
 }

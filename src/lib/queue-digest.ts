@@ -78,7 +78,7 @@ type ScreenedDbRow = {
   confidence: string | null;
 };
 
-export async function fetchQueueSnapshot(): Promise<QueueSnapshot> {
+export async function fetchQueueSnapshot(windowHours: 26 | 168 = 26): Promise<QueueSnapshot> {
   /* Upcoming only - a pending row whose start date has passed is
      unreviewable, and stale rows made the digest read as "full of
      duplicates" (recurring instances lingering past their date). The
@@ -102,7 +102,7 @@ export async function fetchQueueSnapshot(): Promise<QueueSnapshot> {
     FROM review_decisions rd
     JOIN events e ON e.id = rd.subject_id
     WHERE rd.decision = 'hide' AND rd.reason = 'llm-screened' AND rd.channel = 'auto'
-      AND rd.decided_at >= now() - interval '26 hours'
+      AND rd.decided_at >= now() - (${windowHours}::int * interval '1 hour')
       AND e.status = 'hidden' AND e.hidden_reason = 'llm-screened'
       AND e.starts_at >= now()
     ORDER BY e.id, rd.decided_at DESC
@@ -120,7 +120,7 @@ export async function fetchQueueSnapshot(): Promise<QueueSnapshot> {
     FROM review_decisions rd
     JOIN events e ON e.id = rd.subject_id
     WHERE rd.decided_by = 'autopilot' AND rd.subject_type = 'scraped_event'
-      AND rd.decided_at >= now() - interval '26 hours'
+      AND rd.decided_at >= now() - (${windowHours}::int * interval '1 hour')
     ORDER BY e.id, rd.decision, rd.decided_at DESC
   `);
   const autoRows = rowsOf<ScreenedDbRow & { decision: string; reason: string | null }>(autoRes);

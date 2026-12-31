@@ -99,6 +99,7 @@ export interface BuildDigestInput {
   /* Optional human-readable filter slice e.g. "Salt Lake County · ai".
      Shows in the subject and as an eyebrow above the date range so a
      filtered subscriber sees their slice reflected in the email. */
+  adminSummary?: string;
   filterLabel?: string | null;
 }
 
@@ -144,6 +145,7 @@ export function buildDigest(input: BuildDigestInput): DigestContent {
     }
   }
   textLines.push("");
+  if (input.adminSummary) textLines.push(input.adminSummary, "");
   textLines.push(`Full schedule: ${SITE_URL}`);
   textLines.push(`Unsubscribe: ${unsubscribeUrl}`);
 
@@ -223,6 +225,10 @@ export function buildDigest(input: BuildDigestInput): DigestContent {
             <span style="font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:${INK_SOFT};">${escapeHtml(range)}${filterLabel ? ` · ${escapeHtml(filterLabel)}` : ""}</span>
           </td>
         </tr>
+        ${input.adminSummary ? `<tr><td style="padding:16px 0 24px;font:15px/1.55 sans-serif;border-top:2px solid ${INK};">
+          ${escapeHtml(input.adminSummary).replaceAll("\n", "<br>")}
+          <br><a href="${SITE_URL}/admin/review">Review queue</a> · <a href="${SITE_URL}/admin/health">Source health</a>
+        </td></tr>` : ""}
         ${count === 0 ? emptyState : dayHtml}
         <tr>
           <td style="padding-top:40px;border-top:2px solid ${INK};">

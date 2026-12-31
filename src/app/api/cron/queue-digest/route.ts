@@ -1,3 +1,4 @@
+import { weeklyOnly } from "@/lib/weekly-admin";
 import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, adminSettings } from "@/lib/db";
@@ -45,6 +46,10 @@ export async function GET(request: NextRequest) {
     } catch (err) {
       console.warn("[queue-digest] heartbeat update failed", err);
     }
+  }
+
+  if (weeklyOnly(settings.alertEmail) && new URL(request.url).searchParams.get("dryRun") !== "1") {
+    return Response.json({ ok: true, skipped: "weekly_only" });
   }
 
   const snapshot = await fetchQueueSnapshot();

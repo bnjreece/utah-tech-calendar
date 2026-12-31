@@ -1,6 +1,9 @@
+import { weeklyOnly, summarizeAdmin } from "@/lib/weekly-admin";
+import { fetchQueueSnapshot } from "@/lib/queue-digest";
+import { currentAlerts } from "@/lib/current-alerts";
 import { NextRequest } from "next/server";
 import { and, isNull, isNotNull, eq } from "drizzle-orm";
-import { db, emailSubscriptions } from "@/lib/db";
+import { db, emailSubscriptions, adminSettings } from "@/lib/db";
 import { queryEvents } from "@/lib/queries";
 import { parseFilters, type FilterState } from "@/lib/filters";
 import { createSubscriptionToken } from "@/lib/subscription-token";
@@ -125,7 +128,21 @@ export async function GET(request: NextRequest) {
       const events = await queryEvents(filters, 200);
       const unsubToken = createSubscriptionToken("unsubscribe", sub.id);
       const unsubscribeUrl = absoluteUrl(`/unsubscribe/${unsubToken}`);
+      let adminSummary: string | undefined;
+      if (weeklyOnly(sub.email)) {
+        try {
+          const [settings] = await db.select().from(adminSettings).limit(1);
+          if (weeklyOnly(settings?.alertEmail)) {
+            const [queue, alerts] = await Promise.all([fetchQueueSnapshot(168), currentAlerts(settings)]);
+            adminSummary = summarizeAdmin(queue, alerts);
+          }
+        } catch (error) {
+          console.warn("[digest] admin summary unavailable", error);
+          adminSummary = `Admin summary unavailable. Check ${absoluteUrl("/admin")}`;
+        }
+      }
       const content = buildDigest({
+        adminSummary,
         events,
         unsubscribeUrl,
         weekStart,
@@ -138,6 +155,7 @@ export async function GET(request: NextRequest) {
       }
       const result = await sendEmail({
         to: sub.email,
+        idempotencyKey: weeklyOnly(sub.email) ? `weekly/${sub.id}/${weekAnchor.toISOString()}` : undefined,
         subject: content.subject,
         text: content.text,
         html: content.html,
